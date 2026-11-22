@@ -19,30 +19,33 @@ public class WaveManager : MonoBehaviour
     void OnEnable()
     {
         GameEvents.OnGameStateChanged += GererChangementPhase;
-        GameEvents.OnEnemySpawned += (enemy) => activeEnemyCount++; 
-        GameEvents.OnEnemyRemoved += (enemy) => GererMortEnnemi(); 
+        GameEvents.OnEnemySpawned += GererApparitionEnnemi; 
+        GameEvents.OnEnemyRemoved += GererMortEnnemi; 
         GameEvents.OnSpawnerFinished += GererFinSpawner;
     }
 
     void OnDisable()
     {
         GameEvents.OnGameStateChanged -= GererChangementPhase;
-        GameEvents.OnEnemySpawned -= (enemy) => activeEnemyCount++;
-        GameEvents.OnEnemyRemoved -= (enemy) => GererMortEnnemi(); 
+        GameEvents.OnEnemySpawned -= GererApparitionEnnemi;
+        GameEvents.OnEnemyRemoved -= GererMortEnnemi; 
         GameEvents.OnSpawnerFinished -= GererFinSpawner;
     }
 
-    private void GererApparitionEnnemi() => activeEnemyCount++;
+    private void GererApparitionEnnemi(EnemyCore enemy)
+    {
+        activeEnemyCount++;
+    }
     
-    private void GererMortEnnemi() 
+    private void GererMortEnnemi(EnemyCore enemy) 
     { 
-        activeEnemyCount--; 
+        activeEnemyCount = Mathf.Max(0, activeEnemyCount - 1); 
         VerifierFinDeVague(); 
     }
     
     private void GererFinSpawner() 
     { 
-        activeSpawnersCount--; 
+        activeSpawnersCount = Mathf.Max(0, activeSpawnersCount - 1); 
         VerifierFinDeVague(); 
     }
 
@@ -76,13 +79,15 @@ public class WaveManager : MonoBehaviour
                 return;
             }
 
-            // ICI, on réveille les spawners pour qu'ils crachent les monstres !
+            // ICI, on réveille les spawners pour qu'ils crachent les monstres 
             GameEvents.TriggerWaveStarted(currentWaveIndex);
         }
     }
 
     private void VerifierFinDeVague()
     {
+        if (GameManager.Instance == null) return;
+
         if (activeSpawnersCount <= 0 && activeEnemyCount <= 0 && GameManager.Instance.CurrentState == GameState.ActionPhase)
         {
             Debug.Log($"[WaveManager] Vague {currentWaveIndex} terminée avec succès !");

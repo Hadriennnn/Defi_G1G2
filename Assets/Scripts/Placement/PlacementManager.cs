@@ -19,6 +19,7 @@ public class PlacementManager : MonoBehaviour
     private bool isProcessingCard = false;
     private bool peutPlacer = true;
 
+    public LayerMask enemyLayer; // Gardé pour IsEnemyOnCell
 
     void Awake()  
     {  
@@ -60,7 +61,7 @@ public class PlacementManager : MonoBehaviour
         GameEvents.TriggerCardDeselected(); 
     }
 
-     public async void TryPlayCardAt(Vector2Int targetCoords)  
+    public async void TryPlayCardAt(Vector2Int targetCoords)  
     {  
         if (!peutPlacer || ActiveCard == null || isProcessingCard) return;
         if (LevelManager.Instance != null && LevelManager.Instance.IsStartOrEnd(targetCoords)) return; 
@@ -81,38 +82,49 @@ public class PlacementManager : MonoBehaviour
         }
         // -------------------------
 
-        isProcessingCard = true; 
+        isProcessingCard = true;
 
-        if (await ActiveCard.Data.TryPlayCardAsync(targetCoords, this))
+        try
         {
-            if (currentState == GameState.PreparationPhase)
-            {
-                // Logique normale pour les tours
-                bool keepInHand = false;
-                if (ActiveCard.Data is StructureCardData structureCard && structureCard.isMultiCast && ActiveCard.CurrentCharges > 1)
-                {
-                    keepInHand = true;
-                    ActiveCard.CurrentCharges--; 
-                    GameEvents.TriggerCardChargesUpdated(ActiveCard);
-                }
+            CardInstance cardBeingPlayed = ActiveCard;
 
-                if (!keepInHand)
-                {
-                    DeckManager.Instance.UseCardAndDiscard(ActiveCard);
-                    DeselectCard();
-                }
-            }
-            else if (currentState == GameState.ActionPhase)
+            if (await cardBeingPlayed.Data.TryPlayCardAsync(targetCoords, this))
             {
-                // En phase d'action, le sort a fait effet, on le supprime des sorts armés
-                DeckManager.Instance.ConsumeArmedSpell(ActiveCard.Data);
-                DeselectCard();
-                
-                FindObjectOfType<HandUIManager>().RefreshActionHand();
+                // Sécurité si la scène ou l'objet a été détruit pendant le await
+                if (this == null) return;
+
+                if (currentState == GameState.PreparationPhase)
+                {
+                    // Logique normale pour les tours
+                    bool keepInHand = false;
+                    if (cardBeingPlayed.Data is StructureCardData structureCard && structureCard.isMultiCast && cardBeingPlayed.CurrentCharges > 1)
+                    {
+                        keepInHand = true;
+                        cardBeingPlayed.CurrentCharges--; 
+                        GameEvents.TriggerCardChargesUpdated(cardBeingPlayed);
+                    }
+
+                    if (!keepInHand)
+                    {
+                        DeckManager.Instance.UseCardAndDiscard(cardBeingPlayed);
+                        DeselectCard();
+                    }
+                }
+                else if (currentState == GameState.ActionPhase)
+                {
+                    // En phase d'action, le sort a fait effet, on le consomme des sorts armés
+                    DeckManager.Instance.ConsumeArmedSpell(cardBeingPlayed);
+                    DeselectCard();
+                    
+                    HandUIManager handUI = FindObjectOfType<HandUIManager>();
+                    if (handUI != null) handUI.RefreshActionHand();
+                }
             }
         }
-        
-        isProcessingCard = false; 
+        finally
+        {
+            isProcessingCard = false; 
+        }
     }
 
     public Vector3 GetWorldPosition(Vector2Int coords)
@@ -127,8 +139,6 @@ public class PlacementManager : MonoBehaviour
         Vector3 halfExtents = new Vector3(GridData.cellSize * 0.45f, 0.5f, GridData.cellSize * 0.45f); 
         return Physics.CheckBox(cellCenter, halfExtents, Quaternion.identity, enemyLayer);
     }
-
-    public LayerMask enemyLayer; // Gardé pour IsEnemyOnCell
 
     public bool TryGetTowerAt(Vector2Int coords, out GameObject tower)
     {

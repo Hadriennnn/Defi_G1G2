@@ -5,6 +5,9 @@ public class Projectile : MonoBehaviour
     public float speed = 15f;
     public LayerMask enemyLayer; 
 
+    [Tooltip("Hauteur ajoutée pour viser le corps de l'ennemi plutôt que ses pieds au sol")]
+    public float targetHeightOffset = 0.3f;
+
     private Transform targetTransform;
     private HitPayload myPayload;
     
@@ -33,16 +36,22 @@ public class Projectile : MonoBehaviour
         if (!isHoming && targetTransform != null)
         {
             fixedTargetPos = targetTransform.position;
-            fixedTargetPos.y += 0.3f; // Vise le corps, pas les pieds
+            fixedTargetPos.y += targetHeightOffset; // Vise le corps, pas les pieds
         }
 
-        float distance = Vector3.Distance(startPos, isHoming ? targetTransform.position : fixedTargetPos);
-        journeyTime = distance / speed;
+        Vector3 destination = (isHoming && targetTransform != null) ? GetHomingTargetPosition() : fixedTargetPos;
+        float distance = Vector3.Distance(startPos, destination);
+        journeyTime = Mathf.Max(0.01f, distance / speed);
+    }
+
+    private Vector3 GetHomingTargetPosition()
+    {
+        return targetTransform.position + new Vector3(0f, targetHeightOffset, 0f);
     }
 
     void Update()
     {
-        if (isHoming && targetTransform == null)
+        if (isHoming && (targetTransform == null || !targetTransform.gameObject.activeInHierarchy))
         {
             RetournerAuPool(); 
             return;
@@ -51,9 +60,21 @@ public class Projectile : MonoBehaviour
         //TIR DROIT (Gatling / Sniper / Baliste)
         if (isHoming && arcHeight <= 0f)
         {
-            Vector3 direction = (targetTransform.position - transform.position).normalized;
+            Vector3 targetPos = GetHomingTargetPosition();
+            Vector3 toTarget = targetPos - transform.position;
+            float distanceToTarget = toTarget.magnitude;
             float distanceThisFrame = speed * Time.deltaTime;
+
+            //Si le projectile est déjà au centre ou atteint sa cible sur cette frame
+            if (distanceToTarget <= distanceThisFrame)
+            {
+                TriggerImpact(targetPos, targetTransform.gameObject);
+                return;
+            }
+
+            Vector3 direction = toTarget / distanceToTarget;
             
+            //Raycast pour détecter la surface du collider 
             if (Physics.Raycast(transform.position, direction, out RaycastHit hit, distanceThisFrame, enemyLayer))
             {
                 TriggerImpact(hit.point, hit.collider.gameObject);
@@ -61,7 +82,10 @@ public class Projectile : MonoBehaviour
             }
 
             transform.Translate(direction * distanceThisFrame, Space.World);
-            transform.rotation = Quaternion.LookRotation(direction);
+            if (direction != Vector3.zero)
+            {
+                transform.rotation = Quaternion.LookRotation(direction);
+            }
         }
         //TIR EN CLOCHE (Mortier) 
         else
@@ -71,12 +95,13 @@ public class Projectile : MonoBehaviour
 
             if (percent >= 1f)
             {
-                Vector3 impactPoint = isHoming ? targetTransform.position : fixedTargetPos;
-                TriggerImpact(impactPoint, null); 
+                Vector3 impactPoint = isHoming ? GetHomingTargetPosition() : fixedTargetPos;
+                GameObject directVictim = isHoming ? targetTransform.gameObject : null;
+                TriggerImpact(impactPoint, directVictim); 
                 return;
             }
 
-            Vector3 targetPos = isHoming ? targetTransform.position : fixedTargetPos;
+            Vector3 targetPos = isHoming ? GetHomingTargetPosition() : fixedTargetPos;
             Vector3 currentPos = Vector3.Lerp(startPos, targetPos, percent);
 
             // Interpolation sinusoïdale pour la hauteur de la cloche
@@ -112,14 +137,14 @@ public class Projectile : MonoBehaviour
             Collider[] hits = Physics.OverlapSphere(impactPoint, myPayload.aoeRadius, enemyLayer);
             foreach (Collider c in hits)
             {
-                IStatusReceiver receiver = c.GetComponent<IStatusReceiver>();
+                IStatusReceiver receiver = c.GetComponentInParent<IStatusReceiver>();
                 if (receiver != null) receiver.ReceivePayload(myPayload);
             }
         }
         // ou DÉGÂTS MONOCIBLES
         else if (directHitObj != null)
         {
-            IStatusReceiver receiver = directHitObj.GetComponent<IStatusReceiver>();
+            IStatusReceiver receiver = directHitObj.GetComponentInParent<IStatusReceiver>();
             if (receiver != null) receiver.ReceivePayload(myPayload);
         }
 

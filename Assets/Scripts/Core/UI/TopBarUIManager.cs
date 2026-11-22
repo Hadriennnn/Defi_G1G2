@@ -7,20 +7,12 @@ public class TopBarUIManager : MonoBehaviour
     public TextMeshProUGUI waveText;
     public TextMeshProUGUI energyText;
     public TextMeshProUGUI baseHealthText;
-    
-    // NOUVEAU : Référence pour le texte de la phase actuelle
     public TextMeshProUGUI phaseText; 
-    
-    [Header("Écran de Game Over")]
-    public GameObject gameOverPanel; 
 
     void OnEnable()
     {
         GameEvents.OnWaveNumberChanged += UpdateWaveText; 
         GameEvents.OnBaseHealthChanged += UpdateBaseHealthText;
-        GameEvents.OnGameOver += ShowGameOverScreen;
-        
-        // NOUVEAU : On écoute les changements de phase
         GameEvents.OnGameStateChanged += UpdatePhaseText; 
     }
 
@@ -28,8 +20,6 @@ public class TopBarUIManager : MonoBehaviour
     {
         GameEvents.OnWaveNumberChanged -= UpdateWaveText;
         GameEvents.OnBaseHealthChanged -= UpdateBaseHealthText;
-        GameEvents.OnGameOver -= ShowGameOverScreen;
-        
         GameEvents.OnGameStateChanged -= UpdatePhaseText; 
 
         if (EnergyManager.Instance != null)
@@ -55,7 +45,6 @@ public class TopBarUIManager : MonoBehaviour
             UpdatePhaseText(GameManager.Instance.CurrentState);
         }
 
-        if (gameOverPanel != null) gameOverPanel.SetActive(false);
         if (waveText != null) waveText.text = "Vague : 1";
     }
 
@@ -93,8 +82,17 @@ public class TopBarUIManager : MonoBehaviour
         if (baseHealthText != null) baseHealthText.text = $"Base : {currentHealth} / {maxHealth} PV";
     }
 
-    private void ShowGameOverScreen()
+    // --- ACTIONS DES BOUTONS DE NAVIGATION EN GAMEPLAY ---
+
+    // À relier si tu veux un bouton qui renvoie vers l'écran titre (recommandé pour un bouton "Quitter la partie" / "Menu")
+    public void OnReturnToMenuClicked()
     {
-        if (gameOverPanel != null) gameOverPanel.SetActive(true);
+        SceneLoader.LoadMainMenu();
+    }
+
+    // À relier si tu veux un bouton qui ferme complètement l'application
+    public void OnQuitGameClicked()
+    {
+        SceneLoader.QuitGame();
     }
 }

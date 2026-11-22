@@ -4,24 +4,23 @@ using TMPro;
 public class ArmedSpellBanner : MonoBehaviour
 {
     public TextMeshProUGUI spellNameText;
-    private CardData mySpellData;
+    private CardInstance mySpellInstance;
 
-    public void Setup(CardData spellData)
+    public void Setup(CardInstance spellInstance)
     {
-        mySpellData = spellData;
-        if (spellNameText != null)
+        mySpellInstance = spellInstance;
+        if (spellNameText != null && spellInstance != null && spellInstance.Data != null)
         {
-            spellNameText.text = spellData.nomCarte;
+            spellNameText.text = spellInstance.Data.nomCarte;
         }
     }
 
     // À RELIER AU BOUTON 'X' DANS UNITY
     public void OnCancelClicked()
     {
-        if (GameManager.Instance.CurrentState == GameState.PreparationPhase)
+        if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.PreparationPhase)
         {
-            DeckManager.Instance.UnarmSpell(mySpellData);
-            Destroy(gameObject); 
+            DeckManager.Instance.UnarmSpell(mySpellInstance);
         }
     }
 }

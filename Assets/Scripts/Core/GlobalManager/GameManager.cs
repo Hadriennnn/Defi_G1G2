@@ -24,6 +24,7 @@ public class GameManager : MonoBehaviour
 
     public void Init()
     {
+        Time.timeScale = 1f;
         ChangerEtat(GameState.PreparationPhase);
     }
 
@@ -41,8 +42,10 @@ public class GameManager : MonoBehaviour
 
     private void HandleGameOver()
     {
+        if (CurrentState == GameState.GameOver) return;
+
         ChangerEtat(GameState.GameOver);
-        // écran de défaite ici
+        Time.timeScale = 0f;
     }
 
     private void ChangerEtat(GameState nouvelEtat)
@@ -50,5 +53,11 @@ public class GameManager : MonoBehaviour
         CurrentState = nouvelEtat;
         Debug.Log($"[GameManager] Changement de phase : {CurrentState}");
         GameEvents.TriggerGameStateChanged(CurrentState);
+    }
+
+    [ContextMenu("DEBUG : Forcer Game Over")]
+    public void DebugTriggerGameOver()
+    {
+        GameEvents.TriggerGameOver();
     }
 }

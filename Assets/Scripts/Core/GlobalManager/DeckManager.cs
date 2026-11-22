@@ -17,8 +17,10 @@ public class DeckManager : MonoBehaviour
     private List<CardInstance> hand = new List<CardInstance>();
     private List<CardInstance> discardPile = new List<CardInstance>();
     private List<CardInstance> exhaustedPile = new List<CardInstance>(); 
-    public List<CardData> armedSpells = new List<CardData>();   
+    public List<CardInstance> armedSpells = new List<CardInstance>();   
     
+    // Permet de savoir quels sorts ont été armés durant CETTE phase de préparation (pour rembourser l'énergie en cas d'annulation)
+    private HashSet<CardInstance> armedThisWave = new HashSet<CardInstance>();
 
     // UI
     public event Action<CardInstance> OnCardDrawn;
@@ -46,7 +48,11 @@ public class DeckManager : MonoBehaviour
             hand.Clear(); 
             DrawHand();
         }
-        else if (state == GameState.ActionPhase) DiscardEntireHand();
+        else if (state == GameState.ActionPhase)
+        {
+            armedThisWave.Clear();
+            DiscardEntireHand();
+        }
     }
 
     public void InitializeDeckForNewAct()
@@ -56,10 +62,10 @@ public class DeckManager : MonoBehaviour
         discardPile.Clear();
         exhaustedPile.Clear();
         armedSpells.Clear();
+        armedThisWave.Clear();
 
         foreach (CardData baseCard in startingDeck)
         {
-            
             if (baseCard != null)
             {
                 drawPile.Add(new CardInstance(baseCard));
@@ -100,24 +106,22 @@ public class DeckManager : MonoBehaviour
         OnCardDrawn?.Invoke(drawnCard);
     }
     
-    //  GESTION DES SORTS ARMÉS 
+    // GESTION DES SORTS ARMÉS 
 
     public bool TryArmSpell(CardInstance card)
     {
+        if (card == null || !hand.Contains(card)) return false;
+
         if (card.Data is SpellCardData && armedSpells.Count < 3) 
         {
             if (EnergyManager.Instance.TrySpendEnergy(card.Data.cost))
             {
-                card.CurrentCharges--;
                 hand.Remove(card);
-
-                if (card.CurrentCharges <= 0) exhaustedPile.Add(card);
-                else discardPile.Add(card);
-                
                 OnCardDiscarded?.Invoke(card); 
-                armedSpells.Add(card.Data);
+
+                armedSpells.Add(card);
+                armedThisWave.Add(card);
                 
-                // MODIFIÉ ICI
                 GameEvents.TriggerArmedSpellsChanged(); 
                 return true;
             }
@@ -125,27 +129,45 @@ public class DeckManager : MonoBehaviour
         return false;
     }
 
-
-    public void ConsumeArmedSpell(CardData spellData)
+    public void ConsumeArmedSpell(CardInstance spellCard)
     {
-        if (armedSpells.Contains(spellData))
+        if (spellCard == null || !armedSpells.Contains(spellCard)) return;
+
+        armedSpells.Remove(spellCard);
+        armedThisWave.Remove(spellCard);
+
+        spellCard.CurrentCharges--;
+        Debug.Log($"[DeckManager] Sort lancé : {spellCard.Data.nomCarte}. Charges restantes : {spellCard.CurrentCharges}");
+
+        if (spellCard.CurrentCharges <= 0)
         {
-            armedSpells.Remove(spellData);
+            Debug.Log($"[DeckManager] {spellCard.Data.nomCarte} ÉPUISÉ (Détruit pour l'Acte) !");
+            exhaustedPile.Add(spellCard);
         }
+        else
+        {
+            discardPile.Add(spellCard);
+        }
+
+        GameEvents.TriggerArmedSpellsChanged();
     }
     
-    public void UnarmSpell(CardData spellData)
+    public void UnarmSpell(CardInstance spellCard)
     {
-        if (armedSpells.Contains(spellData) && hand.Count < maxHandSize)
+        if (spellCard == null || !armedSpells.Contains(spellCard)) return;
+
+        armedSpells.Remove(spellCard);
+
+        // Si le sort vient d'être armé pendant cette phase de préparation, on rembourse son coût en énergie
+        if (armedThisWave.Remove(spellCard) && EnergyManager.Instance != null)
         {
-            armedSpells.Remove(spellData);
-            
-            CardInstance returnedCard = new CardInstance(spellData);
-            hand.Add(returnedCard);
-            OnCardDrawn?.Invoke(returnedCard); 
-            
-            GameEvents.TriggerArmedSpellsChanged(); 
+            EnergyManager.Instance.GainInstantEnergy(spellCard.Data.cost);
         }
+
+        hand.Add(spellCard);
+        OnCardDrawn?.Invoke(spellCard); 
+        
+        GameEvents.TriggerArmedSpellsChanged(); 
     }
     
     public void UseCardAndDiscard(CardInstance card)

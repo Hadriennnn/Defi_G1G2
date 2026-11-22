@@ -11,7 +11,6 @@ public class HandUIManager : MonoBehaviour
     
     public TextMeshProUGUI mulliganButtonText; 
     
-    // NOUVEAU : Référence au bouton de validation de la vague
     [Tooltip("Le bouton qui permet de lancer la vague (Confirm / Start)")]
     public GameObject confirmButton; 
 
@@ -82,16 +81,14 @@ public class HandUIManager : MonoBehaviour
 
     public void RefreshActionHand()
     {
-        if (GameManager.Instance.CurrentState != GameState.ActionPhase) return;
+        if (GameManager.Instance == null || GameManager.Instance.CurrentState != GameState.ActionPhase) return;
 
         List<CardInstance> toRemove = new List<CardInstance>(visualCards.Keys);
         foreach (var c in toRemove) RemoveCardVisual(c);
 
-        foreach (CardData spell in DeckManager.Instance.armedSpells)
+        foreach (CardInstance spell in DeckManager.Instance.armedSpells)
         {
-            CardInstance dummyInstance = new CardInstance(spell);
-            dummyInstance.CurrentCharges = 1; 
-            AddCardVisual(dummyInstance);
+            AddCardVisual(spell);
         }
     }
 
@@ -183,6 +180,8 @@ public class HandUIManager : MonoBehaviour
 
     private void AddCardVisual(CardInstance data)
     {
+        if (data == null || visualCards.ContainsKey(data)) return;
+
         GameObject newCard = Instantiate(cardUIPrefab, handContainer);
         CardUI cardScript = newCard.GetComponent<CardUI>();
         

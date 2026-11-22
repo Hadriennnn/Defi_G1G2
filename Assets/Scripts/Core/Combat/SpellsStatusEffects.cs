@@ -13,12 +13,17 @@ public class Status_GelTotal : StatusEffect
 
     private StatModifier stunMod;
 
+    public override StatusEffect Clone()
+    {
+        return new Status_GelTotal();
+    }
+
     public override void OnApply()
     {
         EnemyCore enemy = Target.GetComponent<EnemyCore>();
         if (enemy != null)
         {
-            // Mettre -1 = -100% de vitesse de déplaceement
+            // Mettre -1 = -100% de vitesse de déplacement
             stunMod = new StatModifier(-1f, StatModType.PercentMult, this);
             enemy.Speed.AddModifier(stunMod);
             
@@ -50,7 +55,7 @@ public class Status_GelTotal : StatusEffect
     }
 }
 
-//FUMIGÈNE (Ralentissement sévère, sans élément)
+// FUMIGÈNE (Ralentissement sévère, sans élément)
 public class Status_Fumigene : StatusEffect
 {
     public Status_Fumigene()
@@ -62,6 +67,11 @@ public class Status_Fumigene : StatusEffect
     }
 
     private StatModifier slowMod;
+
+    public override StatusEffect Clone()
+    {
+        return new Status_Fumigene();
+    }
 
     public override void OnApply()
     {

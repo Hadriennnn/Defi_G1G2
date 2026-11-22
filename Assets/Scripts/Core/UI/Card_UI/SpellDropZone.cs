@@ -6,7 +6,6 @@ public class SpellDropZone : MonoBehaviour, IDropHandler
     public Transform bannerContainer; 
     public GameObject spellBannerPrefab; 
     
-    // NOUVEAU : Un CanvasGroup ajouté sur le même objet pour gérer la visibilité
     private CanvasGroup canvasGroup;
 
     void Awake()
@@ -46,25 +45,25 @@ public class SpellDropZone : MonoBehaviour, IDropHandler
 
     public void OnDrop(PointerEventData eventData)
     {
+        if (eventData.pointerDrag == null) return;
+
         CardUI droppedCard = eventData.pointerDrag.GetComponent<CardUI>();
-        if (droppedCard != null && droppedCard.CardInstanceData.Data is SpellCardData)
+        if (droppedCard != null && droppedCard.CardInstanceData != null && droppedCard.CardInstanceData.Data is SpellCardData)
         {
-            if (DeckManager.Instance.TryArmSpell(droppedCard.CardInstanceData))
-            {
-                RefreshBanners();
-            }
+            // TryArmSpell déclenche déjà OnArmedSpellsChanged -> RefreshBanners()
+            DeckManager.Instance.TryArmSpell(droppedCard.CardInstanceData);
         }
     }
 
     private void RefreshBanners()
     {
-        if (GameManager.Instance.CurrentState != GameState.PreparationPhase) return;
+        if (GameManager.Instance == null || GameManager.Instance.CurrentState != GameState.PreparationPhase) return;
 
         // Nettoie les vieux bandeaux
         foreach (Transform child in bannerContainer) Destroy(child.gameObject);
 
         // Crée les nouveaux en se basant sur le DeckManager
-        foreach (CardData spell in DeckManager.Instance.armedSpells)
+        foreach (CardInstance spell in DeckManager.Instance.armedSpells)
         {
             GameObject newBanner = Instantiate(spellBannerPrefab, bannerContainer);
             ArmedSpellBanner bannerScript = newBanner.GetComponent<ArmedSpellBanner>();

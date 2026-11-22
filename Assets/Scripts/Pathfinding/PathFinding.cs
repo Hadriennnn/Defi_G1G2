@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;  
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -23,8 +24,9 @@ public class Pathfinding : MonoBehaviour, IPathfinder
     private int currentSearchId = 0;
     private HashSet<PathNode> cachedTargetNodes = new HashSet<PathNode>();
     
-    private bool isCalculating = false;
-    private bool pendingCalculation = false;
+    // Verrou asynchrone pour sérialiser proprement les calculs sans jamais retourner de faux négatif
+    private readonly SemaphoreSlim calculationLock = new SemaphoreSlim(1, 1);
+    private bool pendingGridRefresh = false;
 
     public void Init()  
     {  
@@ -49,6 +51,13 @@ public class Pathfinding : MonoBehaviour, IPathfinder
 
     private async void HandleGridChanged()
     {
+        // Si un calcul est déjà en cours, on marque simplement qu'un rafraîchissement sera nécessaire à la fin
+        if (calculationLock.CurrentCount == 0)
+        {
+            pendingGridRefresh = true;
+            return;
+        }
+
         await CheckAllPathsAsync();
     }
 
@@ -66,113 +75,131 @@ public class Pathfinding : MonoBehaviour, IPathfinder
 
     public async Task<bool> CheckAllPathsAsync()
     {
-        if (isCalculating) 
-        {
-            pendingCalculation = true;
-            return false; 
-        }
-        
-        isCalculating = true;
+        await calculationLock.WaitAsync();
 
-        List<Vector2Int> spawns = LevelManager.Instance != null ? LevelManager.Instance.spawnPoints.ToList() : new List<Vector2Int>();
-        List<Vector2Int> bases = LevelManager.Instance != null ? LevelManager.Instance.GetBaseCoords() : new List<Vector2Int>();
-        List<GlobalSocket> doors = ChunkManager.Instance != null ? ChunkManager.Instance.allDoors.ToList() : new List<GlobalSocket>();
-
-        Dictionary<Vector2Int, List<Node>> safeAnciensChemins = new Dictionary<Vector2Int, List<Node>>(derniersCheminsValides);
-        Dictionary<Vector2Int, List<Node>> temporaryPaths = new Dictionary<Vector2Int, List<Node>>();
-        HashSet<Node> routesExistantes = new HashSet<Node>();
-        
         bool allValid = true;
-        Exception backgroundException = null;
+        bool shouldTriggerRefresh = false;
 
-        await Task.Run(() =>
+        try
         {
-            try
+            // Sécurité si la scène a été déchargée pendant l'attente du verrou
+            if (this == null || gridData == null || gridData.Grid == null)
             {
-                foreach (Vector2Int spawnCoord in spawns)
-                {
-                    if (!gridData.Grid[spawnCoord.x, spawnCoord.y].isActive) continue;
-
-                    HashSet<Node> oldPathForThisSpawn = new HashSet<Node>();
-                    if (safeAnciensChemins.ContainsKey(spawnCoord)) 
-                    {
-                        oldPathForThisSpawn = new HashSet<Node>(safeAnciensChemins[spawnCoord]);
-                    }
-
-                    List<Node> pathForThisSpawn = FindSinglePath(spawnCoord, bases, routesExistantes, oldPathForThisSpawn);
-                   
-                    if (pathForThisSpawn == null) 
-                    {
-                        allValid = false;
-                        break; 
-                    }
-
-                    temporaryPaths[spawnCoord] = pathForThisSpawn;
-                    foreach(Node n in pathForThisSpawn) routesExistantes.Add(n);
-                }
-
-                if (!allValid) return; 
-
-                foreach (GlobalSocket door in doors)
-                {
-                    if (!gridData.Grid[door.position.x, door.position.y].isActive) continue;
-
-                    Vector2Int dirVec = GetDirectionVector(door.direction);
-                    Vector2Int facingPos = door.position + dirVec;
-                    
-                    if (facingPos.x >= 0 && facingPos.x < gridData.largeur && facingPos.y >= 0 && facingPos.y < gridData.hauteur)
-                    {
-                        if (gridData.Grid[facingPos.x, facingPos.y].isActive) continue;
-                    }
-
-                    HashSet<Node> emptyMemory = new HashSet<Node>();
-                    List<Node> pathForDoor = FindSinglePath(door.position, bases, routesExistantes, emptyMemory);
-                    if (pathForDoor == null) 
-                    {
-                        allValid = false;
-                        break;
-                    }
-                }
+                return false;
             }
-            catch (Exception ex)
-            {
-                backgroundException = ex;
-                allValid = false;
-            }
-        });
 
-        if (backgroundException != null) 
-        {
-            Debug.LogError($"[Pathfinding] Erreur arrière-plan : {backgroundException}");
-        }
+            List<Vector2Int> spawns = LevelManager.Instance != null ? LevelManager.Instance.spawnPoints.ToList() : new List<Vector2Int>();
+            List<Vector2Int> bases = LevelManager.Instance != null ? LevelManager.Instance.GetBaseCoords() : new List<Vector2Int>();
+            List<GlobalSocket> doors = ChunkManager.Instance != null ? ChunkManager.Instance.allDoors.ToList() : new List<GlobalSocket>();
 
-        if (allValid)
-        {
-            derniersCheminsValides = temporaryPaths;
-            GameEvents.TriggerPathUpdated(routesExistantes.ToList()); 
+            Dictionary<Vector2Int, List<Node>> safeAnciensChemins = new Dictionary<Vector2Int, List<Node>>(derniersCheminsValides);
+            Dictionary<Vector2Int, List<Node>> temporaryPaths = new Dictionary<Vector2Int, List<Node>>();
+            HashSet<Node> routesExistantes = new HashSet<Node>();
             
-            Vector3 origineGrille = transform.position; 
-            foreach (var kvp in derniersCheminsValides)
-            {
-                Vector2Int spawnPoint = kvp.Key;
-                List<Node> nodesDuChemin = kvp.Value;
-                List<Vector3> waypointsFinaux = new List<Vector3>();
+            Exception backgroundException = null;
 
-                foreach (Node n in nodesDuChemin)
+            await Task.Run(() =>
+            {
+                try
                 {
-                    float worldX = origineGrille.x + (n.gridX * gridData.cellSize) + (gridData.cellSize / 2f);
-                    float worldZ = origineGrille.z + (n.gridY * gridData.cellSize) + (gridData.cellSize / 2f);
-                    waypointsFinaux.Add(new Vector3(worldX, origineGrille.y + 0.5f, worldZ));
+                    foreach (Vector2Int spawnCoord in spawns)
+                    {
+                        if (!gridData.Grid[spawnCoord.x, spawnCoord.y].isActive) continue;
+
+                        HashSet<Node> oldPathForThisSpawn = new HashSet<Node>();
+                        if (safeAnciensChemins.ContainsKey(spawnCoord)) 
+                        {
+                            oldPathForThisSpawn = new HashSet<Node>(safeAnciensChemins[spawnCoord]);
+                        }
+
+                        List<Node> pathForThisSpawn = FindSinglePath(spawnCoord, bases, routesExistantes, oldPathForThisSpawn);
+                       
+                        if (pathForThisSpawn == null) 
+                        {
+                            allValid = false;
+                            break; 
+                        }
+
+                        temporaryPaths[spawnCoord] = pathForThisSpawn;
+                        foreach(Node n in pathForThisSpawn) routesExistantes.Add(n);
+                    }
+
+                    if (!allValid) return; 
+
+                    foreach (GlobalSocket door in doors)
+                    {
+                        if (!gridData.Grid[door.position.x, door.position.y].isActive) continue;
+
+                        Vector2Int dirVec = GetDirectionVector(door.direction);
+                        Vector2Int facingPos = door.position + dirVec;
+                        
+                        if (facingPos.x >= 0 && facingPos.x < gridData.largeur && facingPos.y >= 0 && facingPos.y < gridData.hauteur)
+                        {
+                            if (gridData.Grid[facingPos.x, facingPos.y].isActive) continue;
+                        }
+
+                        HashSet<Node> emptyMemory = new HashSet<Node>();
+                        List<Node> pathForDoor = FindSinglePath(door.position, bases, routesExistantes, emptyMemory);
+                        if (pathForDoor == null) 
+                        {
+                            allValid = false;
+                            break;
+                        }
+                    }
                 }
-                if (LevelManager.Instance != null) LevelManager.Instance.EnregistrerWaypoints(spawnPoint, waypointsFinaux);
+                catch (Exception ex)
+                {
+                    backgroundException = ex;
+                    allValid = false;
+                }
+            });
+
+            // Sécurité si la scène a été déchargée pendant Task.Run
+            if (this == null || gridData == null)
+            {
+                return false;
+            }
+
+            if (backgroundException != null) 
+            {
+                Debug.LogError($"[Pathfinding] Erreur arrière-plan : {backgroundException}");
+            }
+
+            if (allValid)
+            {
+                derniersCheminsValides = temporaryPaths;
+                GameEvents.TriggerPathUpdated(routesExistantes.ToList()); 
+                
+                Vector3 origineGrille = transform.position; 
+                foreach (var kvp in derniersCheminsValides)
+                {
+                    Vector2Int spawnPoint = kvp.Key;
+                    List<Node> nodesDuChemin = kvp.Value;
+                    List<Vector3> waypointsFinaux = new List<Vector3>();
+
+                    foreach (Node n in nodesDuChemin)
+                    {
+                        float worldX = origineGrille.x + (n.gridX * gridData.cellSize) + (gridData.cellSize / 2f);
+                        float worldZ = origineGrille.z + (n.gridY * gridData.cellSize) + (gridData.cellSize / 2f);
+                        waypointsFinaux.Add(new Vector3(worldX, origineGrille.y + 0.5f, worldZ));
+                    }
+                    if (LevelManager.Instance != null) LevelManager.Instance.EnregistrerWaypoints(spawnPoint, waypointsFinaux);
+                }
+            }
+
+            if (pendingGridRefresh)
+            {
+                pendingGridRefresh = false;
+                shouldTriggerRefresh = true;
             }
         }
-
-        isCalculating = false;
-
-        if (pendingCalculation)
+        finally
         {
-            pendingCalculation = false;
+            calculationLock.Release();
+        }
+
+        if (shouldTriggerRefresh && this != null)
+        {
             _ = CheckAllPathsAsync();
         }
 

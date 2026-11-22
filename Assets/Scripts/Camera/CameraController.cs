@@ -51,6 +51,13 @@ public class CameraController : MonoBehaviour
             CentrerSurLaBase();
         }
 
+        // On bloque tous les contrôles caméra en cas de fin de partie
+        if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.GameOver)
+        {
+            isPanning = false;
+            return;
+        }
+
         if (Mouse.current == null || Keyboard.current == null || camTransform == null || cam == null || !isInitialized) return;
 
         GererDeplacementClavier();

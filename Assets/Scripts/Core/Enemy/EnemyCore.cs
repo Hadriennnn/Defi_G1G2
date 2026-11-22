@@ -14,6 +14,10 @@ public class EnemyCore : MonoBehaviour, IStatusReceiver
     private float currentHealth;
     private bool isDead = false;
     private EnemyStatusManager statusManager;
+
+    private bool hasSpawnedEventFired = false;
+    private bool hasRemovedEventFired = false;
+    private bool isApplicationQuitting = false;
     
     public event Action OnDeath;
     public event Action<float, float> OnHealthChanged; 
@@ -36,11 +40,29 @@ public class EnemyCore : MonoBehaviour, IStatusReceiver
 
     void Start()
     {
+        hasSpawnedEventFired = true;
         GameEvents.TriggerEnemySpawned(this); // On s'envoie nous-même !
+    }
+
+    void OnApplicationQuit()
+    {
+        isApplicationQuitting = true;
     }
 
     void OnDestroy()
     {
+        // On ne prévient les managers que si l'ennemi avait bien spawné
+        // et qu'on n'est pas en train de quitter l'application ou de décharger la scène.
+        if (hasSpawnedEventFired && !hasRemovedEventFired && !isApplicationQuitting && gameObject.scene.isLoaded)
+        {
+            NotifyRemoved();
+        }
+    }
+
+    private void NotifyRemoved()
+    {
+        if (hasRemovedEventFired) return;
+        hasRemovedEventFired = true;
         GameEvents.TriggerEnemyRemoved(this);
     }
 
@@ -51,7 +73,7 @@ public class EnemyCore : MonoBehaviour, IStatusReceiver
         float finalDamage = Mathf.Max(1f, payload.rawDamage - Armor.Value);
         currentHealth -= finalDamage;
         
-        // Visuel dégat
+        // Visuel dégât
         Vector3 popupPos = transform.position + new Vector3(0, 0.2f, 0); // Légèrement au-dessus de la tête
         GameEvents.TriggerDamagePopup(popupPos, finalDamage, payload.element, payload.isCritical);
 
@@ -61,7 +83,12 @@ public class EnemyCore : MonoBehaviour, IStatusReceiver
         {
             foreach (StatusEffect effect in payload.effectsToApply)
             {
-                statusManager.ApplyStatus(effect);
+                if (effect == null) continue;
+
+                // On clone l'effet pour éviter que plusieurs ennemis touchés par une AoE partagent la même instance
+                StatusEffect uniqueEffect = effect.Clone();
+                uniqueEffect.Init(gameObject, payload.instigator, effect.Duration);
+                statusManager.ApplyStatus(uniqueEffect);
             }
         }
 
@@ -87,7 +114,8 @@ public class EnemyCore : MonoBehaviour, IStatusReceiver
                 tower.NotifyKill(this.gameObject);
             }
         }
-        
+
+        NotifyRemoved();
         Destroy(gameObject); 
     }
 
@@ -98,7 +126,8 @@ public class EnemyCore : MonoBehaviour, IStatusReceiver
         
         int damageToDeal = (data != null) ? data.coreDamage : 1;
         GameEvents.TriggerBaseDamaged(damageToDeal);
-        
+
+        NotifyRemoved();
         Destroy(gameObject);
     }
 }
