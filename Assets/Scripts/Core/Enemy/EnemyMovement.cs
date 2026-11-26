@@ -8,6 +8,7 @@ public class EnemyMovement : MonoBehaviour
     
     private EnemyCore core;
     private List<Vector3> waypoints = new List<Vector3>();
+    private float[] remainingDistancesFromWaypoint;
     private int currentWaypointIndex = 0;
     private Vector3 personalOffset;
 
@@ -23,10 +24,37 @@ public class EnemyMovement : MonoBehaviour
     public void AssignerChemin(List<Vector3> chemin)
     {
         waypoints = chemin;
+        currentWaypointIndex = 0;
+
         if (waypoints != null && waypoints.Count > 0)
         {
             transform.position = waypoints[0] + personalOffset; 
+
+            // Pré-calcul de la distance restante depuis chaque point (permet un ciblage "Premier" instantané)
+            remainingDistancesFromWaypoint = new float[waypoints.Count];
+            remainingDistancesFromWaypoint[waypoints.Count - 1] = 0f;
+
+            for (int i = waypoints.Count - 2; i >= 0; i--)
+            {
+                remainingDistancesFromWaypoint[i] = remainingDistancesFromWaypoint[i + 1] + Vector3.Distance(waypoints[i], waypoints[i + 1]);
+            }
         }
+    }
+
+    public float GetRemainingDistanceToGoal()
+    {
+        if (waypoints == null || waypoints.Count == 0 || currentWaypointIndex >= waypoints.Count)
+            return 0f;
+
+        Vector3 nextTarget = waypoints[currentWaypointIndex] + personalOffset;
+        nextTarget.y = transform.position.y;
+
+        float distToNext = Vector3.Distance(transform.position, nextTarget);
+        float restOfPath = (remainingDistancesFromWaypoint != null && currentWaypointIndex < remainingDistancesFromWaypoint.Length)
+            ? remainingDistancesFromWaypoint[currentWaypointIndex]
+            : 0f;
+
+        return distToNext + restOfPath;
     }
 
     void Update()

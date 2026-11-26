@@ -17,3 +17,4 @@ MonoBehaviour:
   baseArmor: 5
   baseSpeed: 1
   coreDamage: 3
+  goldReward: 15

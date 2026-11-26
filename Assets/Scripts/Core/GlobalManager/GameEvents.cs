@@ -17,7 +17,6 @@ public static class GameEvents
 
     public static void TriggerGameStateChanged(GameState newState) => OnGameStateChanged?.Invoke(newState);
     
-    
     public static event Action OnCardDeselected;
     public static void TriggerCardDeselected() => OnCardDeselected?.Invoke();
     public static void TriggerGridChanged() => OnGridChanged?.Invoke();  
@@ -30,7 +29,7 @@ public static class GameEvents
     public static void TriggerEnemySpawned(EnemyCore enemy) => OnEnemySpawned?.Invoke(enemy);
     public static void TriggerEnemyRemoved(EnemyCore enemy) => OnEnemyRemoved?.Invoke(enemy);
     
-    //GESTION DES VAGUES
+    // GESTION DES VAGUES
     public static event Action<int> OnWaveStarted;
     public static void TriggerWaveStarted(int waveNumber) => OnWaveStarted?.Invoke(waveNumber);
     public static event Action<int> OnWaveNumberChanged;
@@ -48,6 +47,16 @@ public static class GameEvents
 
     public static event Action OnGameOver;
     public static void TriggerGameOver() => OnGameOver?.Invoke();
+
+    // GESTION DE L'OR
+    public static event Action<int> OnGoldChanged;
+    public static void TriggerGoldChanged(int currentGold) => OnGoldChanged?.Invoke(currentGold);
+
+    // SÉLECTION / INSPECTION DE TOUR
+    public static event Action<BasicTower> OnTowerSelected;
+    public static event Action OnTowerDeselected;
+    public static void TriggerTowerSelected(BasicTower tower) => OnTowerSelected?.Invoke(tower);
+    public static void TriggerTowerDeselected() => OnTowerDeselected?.Invoke();
     
     // DOMMAGE ET POP UP
     public static event Action<Vector3, float, ElementType, bool> OnDamagePopupRequested;

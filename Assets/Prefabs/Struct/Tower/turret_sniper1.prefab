@@ -157,23 +157,34 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9281ce3b65ab9c24cbc035dc52969f7a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BasicTower
+  towerName: Tour de Sniper
+  towerDescription: "Ch\xE2ssis de tour de sniper"
+  attackType: 0
   baseRange: 5
   baseFireRate: 0.5
   initialDamage: 15
+  baseAoERadius: 0
   Range:
     baseValue: 0
   FireRate:
     baseValue: 0
   Damage:
     baseValue: 0
+  AoERadius:
+    baseValue: 0
   centerOffset: {x: 0, y: 1, z: 0}
   projectilePrefab: {fileID: 7270111578509950965, guid: e01a84c0212a6ef468a53ae4749d78b0, type: 3}
   firePoint: {fileID: 7322728072030195213}
+  isHoming: 1
+  arcHeight: 0
+  explosionPrefab: {fileID: 0}
   enemyLayer:
     serializedVersion: 2
     m_Bits: 64
   maxEnemiesEvaluated: 20
   hasCore: 0
+  isStunned: 0
+  enemyHitBuffer: []
 --- !u!114 &7157433558748310145
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -186,7 +197,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7f3a4f4824b44b73b9f9c9c989a26173, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SocketManager
+  startingUnlockedSockets: 1
   maxSockets: 2
+  baseUnlockCost: 15
+  unlockCostIncrement: 15
 --- !u!114 &7495907545261451499
 MonoBehaviour:
   m_ObjectHideFlags: 0

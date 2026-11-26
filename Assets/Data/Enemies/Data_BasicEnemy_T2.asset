@@ -16,3 +16,5 @@ MonoBehaviour:
   baseHealth: 40
   baseArmor: 0
   baseSpeed: 2
+  coreDamage: 1
+  goldReward: 8

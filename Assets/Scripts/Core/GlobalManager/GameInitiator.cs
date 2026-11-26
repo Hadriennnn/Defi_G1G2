@@ -32,8 +32,9 @@ public class GameInitiator : MonoBehaviour
         Debug.Log("[GameInitiator] 4/7 : Initialisation de l'IA et du Pathfinding...");
         pathfinding.Init();
 
-        Debug.Log("[GameInitiator] 5/7 : Chargement de la Base et du Deck...");
+        Debug.Log("[GameInitiator] 5/7 : Chargement de la Base, de l'Or et du Deck...");
         BaseManager.Instance.Init();
+        if (GoldManager.Instance != null) GoldManager.Instance.Init();
         DeckManager.Instance.Init();
 
         Debug.Log("[GameInitiator] 6/7 : Connexion de l'Interface UI et Caméra...");

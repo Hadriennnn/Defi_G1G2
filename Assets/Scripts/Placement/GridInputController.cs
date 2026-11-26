@@ -23,14 +23,33 @@ public class GridInputController : MonoBehaviour
     {
         if (placementManager == null) return;
 
+        // En Game Over, on coupe toutes les interactions sur la grille
+        if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.GameOver)
+        {
+            MasquerHover();
+            return;
+        }
+
         // DEBUG KEY 
         if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame && placementManager.debugCardToTest != null) 
         {
-            // Juste pour tes tests, on simule l'activation de la carte debug
             GameEvents.TriggerCardSelected(new CardInstance(placementManager.debugCardToTest));
         }
 
-        // Si on a la souris sur l'interface UI (les cartes, les boutons), on masque l'hologramme 3D
+        // Touche Échap : désélectionne la carte active OU ferme l'inspection de tour
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            if (placementManager.ActiveCard != null)
+            {
+                placementManager.DeselectCard();
+            }
+            else
+            {
+                GameEvents.TriggerTowerDeselected();
+            }
+        }
+
+        // Si on a la souris sur l'interface UI (les cartes, les boutons, l'onglet de tour), on masque l'hologramme 3D
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
         {
             MasquerHover();
@@ -39,22 +58,45 @@ public class GridInputController : MonoBehaviour
 
         GererHover();
 
-        // Si le joueur ne tient aucune carte, on s'arrête là (pas de clic pour jouer)
-        if (placementManager.ActiveCard == null) return;
-
-        // LIC GAUCHE 
-        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)  
-        {  
-            if (derniereCaseSurvolee.x != -1) 
-            {
-                placementManager.TryPlayCardAt(derniereCaseSurvolee);
+        // CAS 1 : Le joueur tient une carte -> clic gauche joue la carte, clic droit annule la sélection de carte
+        if (placementManager.ActiveCard != null)
+        {
+            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)  
+            {  
+                if (derniereCaseSurvolee.x != -1) 
+                {
+                    placementManager.TryPlayCardAt(derniereCaseSurvolee);
+                }
             }
+            
+            if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame)  
+            {  
+                placementManager.DeselectCard();
+            }
+            return;
         }
-        
-        //CLIC DROIT : Annuler la sélection 
-        if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame)  
-        {  
-            placementManager.DeselectCard();
+
+        // CAS 2 : Aucune carte en main -> clic gauche sélectionne/inspecte une tour ou désélectionne
+        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            if (derniereCaseSurvolee.x != -1 && placementManager.TryGetTowerAt(derniereCaseSurvolee, out GameObject towerObj))
+            {
+                // Pour l'instant on n'inspecte que les vraies Tours (avec BasicTower), pas les Barricades
+                BasicTower tower = towerObj.GetComponent<BasicTower>();
+                if (tower != null)
+                {
+                    Debug.Log($"[GridInputController] Tour sélectionnée : {tower.towerName}");
+                    GameEvents.TriggerTowerSelected(tower);
+                }
+                else
+                {
+                    GameEvents.TriggerTowerDeselected();
+                }
+            }
+            else
+            {
+                GameEvents.TriggerTowerDeselected();
+            }
         }
     }
 
@@ -77,7 +119,6 @@ public class GridInputController : MonoBehaviour
 
             if (gridX >= 0 && gridX < placementManager.GridData.largeur && gridY >= 0 && gridY < placementManager.GridData.hauteur)  
             {  
-                // On choisit l'hologramme selon si le joueur tient une carte ou non
                 bool hasCard = (placementManager.ActiveCard != null);
                 GameObject hoverAActiver = hasCard ? cardHoverIndicator : defaultHoverIndicator;
                 GameObject hoverADesactiver = hasCard ? defaultHoverIndicator : cardHoverIndicator;
@@ -93,7 +134,6 @@ public class GridInputController : MonoBehaviour
                 {
                     hoverAActiver.SetActive(true);
                     
-                    // On récupère la hauteur de la case pour poser l'hologramme dessus
                     float hauteurPhysique = placementManager.GridData.Grid[gridX, gridY].elevation * placementManager.GridVisualizer.hauteurNiveau;
                     Vector3 worldPos = placementManager.GetWorldPosition(caseActuelle);
                     hoverAActiver.transform.position = new Vector3(worldPos.x, worldPos.y + hauteurPhysique + 0.03f, worldPos.z);

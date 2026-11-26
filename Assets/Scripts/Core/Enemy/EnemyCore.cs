@@ -11,6 +11,8 @@ public class EnemyCore : MonoBehaviour, IStatusReceiver
     public Stat Armor { get; private set; }
     public Stat Speed { get; private set; }
 
+    public float CurrentHealth => currentHealth;
+
     private float currentHealth;
     private bool isDead = false;
     private EnemyStatusManager statusManager;
@@ -105,6 +107,12 @@ public class EnemyCore : MonoBehaviour, IStatusReceiver
         if (col != null) col.enabled = false;
 
         OnDeath?.Invoke();
+
+        // Récompense en Or uniquement si l'ennemi est tué au combat
+        if (GoldManager.Instance != null && data != null && data.goldReward > 0)
+        {
+            GoldManager.Instance.AddGold(data.goldReward);
+        }
 
         if (fatalPayload.instigator != null)
         {

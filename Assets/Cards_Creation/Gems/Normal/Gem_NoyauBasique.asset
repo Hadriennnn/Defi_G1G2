@@ -17,6 +17,6 @@ MonoBehaviour:
   description: "[noyau] : permet \xE0 une tour d\u2019\xEAtre active. \nN\u2019a
     aucun autre effet"
   cost: 1
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 5995bb39528826d49afd5461a64f44a7, type: 3}
   maxCharges: 3
   gemCategory: 0

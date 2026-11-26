@@ -7,12 +7,14 @@ public class TopBarUIManager : MonoBehaviour
     public TextMeshProUGUI waveText;
     public TextMeshProUGUI energyText;
     public TextMeshProUGUI baseHealthText;
+    public TextMeshProUGUI goldText;
     public TextMeshProUGUI phaseText; 
 
     void OnEnable()
     {
         GameEvents.OnWaveNumberChanged += UpdateWaveText; 
         GameEvents.OnBaseHealthChanged += UpdateBaseHealthText;
+        GameEvents.OnGoldChanged += UpdateGoldText;
         GameEvents.OnGameStateChanged += UpdatePhaseText; 
     }
 
@@ -20,6 +22,7 @@ public class TopBarUIManager : MonoBehaviour
     {
         GameEvents.OnWaveNumberChanged -= UpdateWaveText;
         GameEvents.OnBaseHealthChanged -= UpdateBaseHealthText;
+        GameEvents.OnGoldChanged -= UpdateGoldText;
         GameEvents.OnGameStateChanged -= UpdatePhaseText; 
 
         if (EnergyManager.Instance != null)
@@ -38,6 +41,11 @@ public class TopBarUIManager : MonoBehaviour
         if (BaseManager.Instance != null)
         {
             UpdateBaseHealthText(BaseManager.Instance.CurrentHealth, BaseManager.Instance.MaxHealth);
+        }
+
+        if (GoldManager.Instance != null)
+        {
+            UpdateGoldText(GoldManager.Instance.CurrentGold);
         }
 
         if (GameManager.Instance != null)
@@ -82,15 +90,20 @@ public class TopBarUIManager : MonoBehaviour
         if (baseHealthText != null) baseHealthText.text = $"Base : {currentHealth} / {maxHealth} PV";
     }
 
+    private void UpdateGoldText(int currentGold)
+    {
+        if (goldText != null) goldText.text = $"Gold : {currentGold}";
+    }
+
     // --- ACTIONS DES BOUTONS DE NAVIGATION EN GAMEPLAY ---
 
-    // À relier si tu veux un bouton qui renvoie vers l'écran titre (recommandé pour un bouton "Quitter la partie" / "Menu")
+    // À relier si bouton qui renvoie vers l'écran titre
     public void OnReturnToMenuClicked()
     {
         SceneLoader.LoadMainMenu();
     }
 
-    // À relier si tu veux un bouton qui ferme complètement l'application
+    // À relier si bouton qui ferme complètement l'application
     public void OnQuitGameClicked()
     {
         SceneLoader.QuitGame();
