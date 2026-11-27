@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d45bda5f51cf084e9468a4a2f1a35b1, type: 3}
+  m_Name: Gem_LonguePortee
+  m_EditorClassIdentifier: Assembly-CSharp::GemCard_Standard
+  idCarte: Lentille Optique
+  nomCarte: Lentille Optique
+  description: "Rajoute 2 de port\xE9 au b\xE2timent \xE0 cible unique"
+  cost: 2
+  icon: {fileID: 0}
+  maxCharges: 2
+  gemCategory: 1
+  gemElement: 0
+  statBonuses:
+  - stat: 2
+    modType: 0
+    value: 2
+  allowedAttackTypes: 5
+  requiredExistingGem: {fileID: 0}
+  specialEffectBadges: []

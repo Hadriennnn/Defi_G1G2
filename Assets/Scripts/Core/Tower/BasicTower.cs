@@ -11,6 +11,7 @@ public enum TowerAttackType
 public enum TargetingMode
 {
     PlusProche,
+    PlusEloigne,
     Premier,
     PlusDePV,
     MoinsDePV
@@ -18,6 +19,8 @@ public enum TargetingMode
 
 public class BasicTower : MonoBehaviour
 {
+    private const float CYLINDER_HALF_HEIGHT = 20f;
+
     [Header("Identité de la Tour (UI)")]
     public string towerName = "Tour de Base";
     [TextArea] public string towerDescription = "Châssis de tour standard.";
@@ -102,6 +105,14 @@ public class BasicTower : MonoBehaviour
         }
     }
 
+    // Détection cylindrique (portée horizontale X/Z indépendante de l'altitude)
+    private int OverlapCylinderNonAlloc(Vector3 center, float range, Collider[] buffer, LayerMask layer)
+    {
+        Vector3 bottom = new Vector3(center.x, center.y - CYLINDER_HALF_HEIGHT, center.z);
+        Vector3 top = new Vector3(center.x, center.y + CYLINDER_HALF_HEIGHT, center.z);
+        return Physics.OverlapCapsuleNonAlloc(bottom, top, range, buffer, layer);
+    }
+
     // --- GESTION DES MODES DE CIBLAGE ---
 
     public void CycleTargetingMode()
@@ -123,6 +134,9 @@ public class BasicTower : MonoBehaviour
             case TargetingMode.PlusProche:
                 targetingLogic = TargetNearest;
                 break;
+            case TargetingMode.PlusEloigne:
+                targetingLogic = TargetFarthest;
+                break;
             case TargetingMode.Premier:
                 targetingLogic = TargetFirst;
                 break;
@@ -142,6 +156,7 @@ public class BasicTower : MonoBehaviour
         switch (CurrentTargetingMode)
         {
             case TargetingMode.PlusProche: return "Plus proche";
+            case TargetingMode.PlusEloigne: return "Plus éloigné";
             case TargetingMode.Premier: return "Premier";
             case TargetingMode.PlusDePV: return "Plus de PV";
             case TargetingMode.MoinsDePV: return "Moins de PV";
@@ -163,25 +178,51 @@ public class BasicTower : MonoBehaviour
 
     private Transform TargetNearest(Vector3 trueCenter, float range, Collider[] buffer, LayerMask layer)
     {
-        int hits = Physics.OverlapSphereNonAlloc(trueCenter, range, buffer, layer);
-        float shortestDistance = Mathf.Infinity;
+        int hits = OverlapCylinderNonAlloc(trueCenter, range, buffer, layer);
+        float shortestSqrDist = Mathf.Infinity;
         Transform nearestEnemy = null;
 
         for (int i = 0; i < hits; i++)
         {
-            float distanceToEnemy = Vector3.Distance(trueCenter, buffer[i].transform.position);
-            if (distanceToEnemy < shortestDistance)
+            Vector3 enemyPos = buffer[i].transform.position;
+            float dx = enemyPos.x - trueCenter.x;
+            float dz = enemyPos.z - trueCenter.z;
+            float sqrHorizontalDist = (dx * dx) + (dz * dz);
+
+            if (sqrHorizontalDist < shortestSqrDist)
             {
-                shortestDistance = distanceToEnemy;
+                shortestSqrDist = sqrHorizontalDist;
                 nearestEnemy = buffer[i].transform;
             }
         }
         return nearestEnemy;
     }
 
+    private Transform TargetFarthest(Vector3 trueCenter, float range, Collider[] buffer, LayerMask layer)
+    {
+        int hits = OverlapCylinderNonAlloc(trueCenter, range, buffer, layer);
+        float longestSqrDist = -1f;
+        Transform farthestEnemy = null;
+
+        for (int i = 0; i < hits; i++)
+        {
+            Vector3 enemyPos = buffer[i].transform.position;
+            float dx = enemyPos.x - trueCenter.x;
+            float dz = enemyPos.z - trueCenter.z;
+            float sqrHorizontalDist = (dx * dx) + (dz * dz);
+
+            if (sqrHorizontalDist > longestSqrDist)
+            {
+                longestSqrDist = sqrHorizontalDist;
+                farthestEnemy = buffer[i].transform;
+            }
+        }
+        return farthestEnemy;
+    }
+
     private Transform TargetFirst(Vector3 trueCenter, float range, Collider[] buffer, LayerMask layer)
     {
-        int hits = Physics.OverlapSphereNonAlloc(trueCenter, range, buffer, layer);
+        int hits = OverlapCylinderNonAlloc(trueCenter, range, buffer, layer);
         float minRemainingDist = Mathf.Infinity;
         Transform firstEnemy = null;
 
@@ -203,7 +244,7 @@ public class BasicTower : MonoBehaviour
 
     private Transform TargetHighestHealth(Vector3 trueCenter, float range, Collider[] buffer, LayerMask layer)
     {
-        int hits = Physics.OverlapSphereNonAlloc(trueCenter, range, buffer, layer);
+        int hits = OverlapCylinderNonAlloc(trueCenter, range, buffer, layer);
         float highestHP = -1f;
         Transform strongestEnemy = null;
 
@@ -223,7 +264,7 @@ public class BasicTower : MonoBehaviour
 
     private Transform TargetLowestHealth(Vector3 trueCenter, float range, Collider[] buffer, LayerMask layer)
     {
-        int hits = Physics.OverlapSphereNonAlloc(trueCenter, range, buffer, layer);
+        int hits = OverlapCylinderNonAlloc(trueCenter, range, buffer, layer);
         float lowestHP = Mathf.Infinity;
         Transform weakestEnemy = null;
 
@@ -288,7 +329,19 @@ public class BasicTower : MonoBehaviour
     void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.red;
-        Vector3 trueCenter = transform.position + centerOffset;
-        Gizmos.DrawWireSphere(trueCenter, Range != null ? Range.baseValue : baseRange);
+        float radius = Range != null ? Range.baseValue : baseRange;
+        Vector3 center = transform.position;
+
+        int previewSegments = 48;
+        float angleStep = 360f / previewSegments;
+        Vector3 prevPoint = center + new Vector3(radius, 0f, 0f);
+
+        for (int i = 1; i <= previewSegments; i++)
+        {
+            float rad = Mathf.Deg2Rad * (i * angleStep);
+            Vector3 nextPoint = center + new Vector3(Mathf.Cos(rad) * radius, 0f, Mathf.Sin(rad) * radius);
+            Gizmos.DrawLine(prevPoint, nextPoint);
+            prevPoint = nextPoint;
+        }
     }
 }

@@ -100,7 +100,9 @@ public class SocketManager : MonoBehaviour
     {
         for (int i = 0; i < equippedGems.Count; i++)
         {
-            if (equippedGems[i].Effect.Category == GemCategory.Noyau)
+            if (equippedGems[i].CardData != null && equippedGems[i].CardData.gemCategory == GemCategory.Noyau)
+                return true;
+            if (equippedGems[i].Effect != null && equippedGems[i].Effect.Category == GemCategory.Noyau)
                 return true;
         }
         return false;
@@ -110,7 +112,19 @@ public class SocketManager : MonoBehaviour
     {
         for (int i = 0; i < equippedGems.Count; i++)
         {
-            if (equippedGems[i].Effect.GemId == gemId)
+            if (equippedGems[i].Effect != null && equippedGems[i].Effect.GemId == gemId)
+                return true;
+        }
+        return false;
+    }
+
+    public bool HasGemCard(GemCardData requiredCard)
+    {
+        if (requiredCard == null) return false;
+
+        for (int i = 0; i < equippedGems.Count; i++)
+        {
+            if (equippedGems[i].CardData == requiredCard)
                 return true;
         }
         return false;
@@ -134,7 +148,6 @@ public class SocketManager : MonoBehaviour
 
         if (!gemCard.CanEquipOn(tower, this))
         {
-            Debug.LogWarning($"[SocketManager] La gemme {gemCard.nomCarte} ne peut pas être équipée sur {gameObject.name}.");
             return false;
         }
 
@@ -147,13 +160,18 @@ public class SocketManager : MonoBehaviour
 
         EquippedGemEntry entry = new EquippedGemEntry(gemCard, gemEffect);
         equippedGems.Add(entry);
+
+        // 1. On applique automatiquement les modificateurs de stats configurés dans l'Inspecteur de la carte
+        ApplyCardStatBonuses(entry);
+
+        // 2. On applique la logique spéciale de la gemme (s'il y en a une)
         gemEffect.Equip(tower);
 
         RefreshCoreState();
         OnSocketsChanged?.Invoke();
         tower.NotifyStateChanged();
 
-        Debug.Log($"[SocketManager] Gemme '{gemCard.nomCarte}' ({gemEffect.Category}) insérée dans {gameObject.name}.");
+        Debug.Log($"[SocketManager] Gemme '{gemCard.nomCarte}' ({gemCard.gemCategory}) insérée dans {gameObject.name}.");
         return true;
     }
 
@@ -168,8 +186,16 @@ public class SocketManager : MonoBehaviour
 
         if (index < 0 || index >= equippedGems.Count) return false;
 
+        // Sécurité : empêcher la suppression d'une gemme si une autre gemme équipée en dépend (ex: Onde Polaire I vs II)
+        if (IsRequiredByAnotherGem(index, out string dependentGemName))
+        {
+            Debug.LogWarning($"[SocketManager] Impossible de supprimer '{equippedGems[index].CardData.nomCarte}' car '{dependentGemName}' en dépend !");
+            return false;
+        }
+
         EquippedGemEntry entry = equippedGems[index];
-        entry.Effect.Unequip(tower);
+        entry.Effect?.Unequip(tower);
+        RemoveCardStatBonuses(entry);
         equippedGems.RemoveAt(index);
 
         Debug.Log($"[SocketManager] Gemme '{entry.CardData.nomCarte}' supprimée définitivement de {gameObject.name}.");
@@ -180,6 +206,70 @@ public class SocketManager : MonoBehaviour
         return true;
     }
 
+    private bool IsRequiredByAnotherGem(int indexToRemove, out string dependentGemName)
+    {
+        dependentGemName = null;
+        GemCardData targetCard = equippedGems[indexToRemove].CardData;
+        if (targetCard == null) return false;
+
+        // S'il existe un autre exemplaire identique de cette gemme sur la tour, la dépendance reste satisfaite
+        int duplicateCount = 0;
+        for (int i = 0; i < equippedGems.Count; i++)
+        {
+            if (equippedGems[i].CardData == targetCard) duplicateCount++;
+        }
+        if (duplicateCount > 1) return false;
+
+        for (int i = 0; i < equippedGems.Count; i++)
+        {
+            if (i == indexToRemove) continue;
+            GemCardData otherCard = equippedGems[i].CardData;
+            if (otherCard != null && otherCard.requiredExistingGem == targetCard)
+            {
+                dependentGemName = otherCard.nomCarte;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void ApplyCardStatBonuses(EquippedGemEntry entry)
+    {
+        if (entry.CardData == null || entry.CardData.statBonuses == null) return;
+
+        foreach (GemStatBonus bonus in entry.CardData.statBonuses)
+        {
+            Stat targetStat = GetTowerStat(bonus.stat);
+            if (targetStat != null)
+            {
+                targetStat.AddModifier(new StatModifier(bonus.value, bonus.modType, entry));
+            }
+        }
+    }
+
+    private void RemoveCardStatBonuses(EquippedGemEntry entry)
+    {
+        if (tower == null) return;
+
+        tower.Damage?.RemoveAllModifiersFromSource(entry);
+        tower.FireRate?.RemoveAllModifiersFromSource(entry);
+        tower.Range?.RemoveAllModifiersFromSource(entry);
+        tower.AoERadius?.RemoveAllModifiersFromSource(entry);
+    }
+
+    private Stat GetTowerStat(TowerStatType statType)
+    {
+        switch (statType)
+        {
+            case TowerStatType.Damage: return tower.Damage;
+            case TowerStatType.FireRate: return tower.FireRate;
+            case TowerStatType.Range: return tower.Range;
+            case TowerStatType.AoERadius: return tower.AoERadius;
+            default: return null;
+        }
+    }
+
     private void RefreshCoreState()
     {
         bool foundCore = false;
@@ -187,10 +277,16 @@ public class SocketManager : MonoBehaviour
 
         for (int i = 0; i < equippedGems.Count; i++)
         {
-            if (equippedGems[i].Effect.Category == GemCategory.Noyau)
+            bool isCore = (equippedGems[i].CardData != null && equippedGems[i].CardData.gemCategory == GemCategory.Noyau)
+                       || (equippedGems[i].Effect != null && equippedGems[i].Effect.Category == GemCategory.Noyau);
+
+            if (isCore)
             {
                 foundCore = true;
-                coreElement = equippedGems[i].Effect.Element;
+                // Priorité à l'élément défini sur la carte dans l'Inspecteur (avec repli sur l'effet pour les anciennes cartes)
+                ElementType cardEl = equippedGems[i].CardData != null ? equippedGems[i].CardData.gemElement : ElementType.Normal;
+                ElementType effectEl = equippedGems[i].Effect != null ? equippedGems[i].Effect.Element : ElementType.Normal;
+                coreElement = (cardEl != ElementType.Normal) ? cardEl : effectEl;
                 break;
             }
         }
@@ -209,7 +305,8 @@ public class SocketManager : MonoBehaviour
     {
         for (int i = 0; i < equippedGems.Count; i++)
         {
-            equippedGems[i].Effect.Unequip(tower);
+            equippedGems[i].Effect?.Unequip(tower);
+            RemoveCardStatBonuses(equippedGems[i]);
         }
         equippedGems.Clear();
     }

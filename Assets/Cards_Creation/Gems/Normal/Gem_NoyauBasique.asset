@@ -9,7 +9,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9084575f041084a4c97ef84ff308c451, type: 3}
+  m_Script: {fileID: 11500000, guid: 8d45bda5f51cf084e9468a4a2f1a35b1, type: 3}
   m_Name: Gem_NoyauBasique
   m_EditorClassIdentifier: Assembly-CSharp::GemCard_NoyauBasique
   idCarte: NoyauBasique
@@ -20,3 +20,8 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: 5995bb39528826d49afd5461a64f44a7, type: 3}
   maxCharges: 3
   gemCategory: 0
+  gemElement: 0
+  statBonuses: []
+  allowedAttackTypes: -1
+  requiredExistingGem: {fileID: 0}
+  specialEffectBadges: []

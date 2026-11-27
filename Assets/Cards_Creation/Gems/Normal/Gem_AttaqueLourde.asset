@@ -9,13 +9,21 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9aa32f58799d2b04ca6cc471dd394add, type: 3}
+  m_Script: {fileID: 11500000, guid: 8d45bda5f51cf084e9468a4a2f1a35b1, type: 3}
   m_Name: Gem_AttaqueLourde
   m_EditorClassIdentifier: Assembly-CSharp::GemCard_AttaqueLourde
   idCarte: AttaqueLourde 01
   nomCarte: Attaque Lourde
-  description: "Augmente les d\xE9g\xE2ts de la tour "
+  description: "Augmente les d\xE9g\xE2ts de la tour de 5 "
   cost: 2
   icon: {fileID: 0}
   maxCharges: 3
   gemCategory: 1
+  gemElement: 0
+  statBonuses:
+  - stat: 0
+    modType: 0
+    value: 5
+  allowedAttackTypes: -1
+  requiredExistingGem: {fileID: 0}
+  specialEffectBadges: []

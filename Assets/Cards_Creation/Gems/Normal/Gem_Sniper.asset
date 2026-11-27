@@ -9,14 +9,25 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8141f0600c0204d48ba3d6d632a88d98, type: 3}
+  m_Script: {fileID: 11500000, guid: 8d45bda5f51cf084e9468a4a2f1a35b1, type: 3}
   m_Name: Gem_Sniper
   m_EditorClassIdentifier: Assembly-CSharp::GemCard_Sniper
   idCarte: Sniper
   nomCarte: Sniper
-  description: "Plus la vitesse de tir est faible, plus les d\xE9g\xE2ts augmentent.
-    R\xE9duit la vitesse de tir."
+  description: "R\xE9duit la vitesse d'attaque de 30% mais augmente les d\xE9gats
+    de 50%"
   cost: 2
   icon: {fileID: 0}
   maxCharges: 1
   gemCategory: 1
+  gemElement: 0
+  statBonuses:
+  - stat: 1
+    modType: 1
+    value: -0.3
+  - stat: 0
+    modType: 1
+    value: 0.5
+  allowedAttackTypes: -1
+  requiredExistingGem: {fileID: 0}
+  specialEffectBadges: []
